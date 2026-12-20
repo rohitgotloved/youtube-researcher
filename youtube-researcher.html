@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8"><title>YouTube Researcher</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0f1115;--card:#1a1d24;--line:#2a2f3a;--tx:#eef0f4;--mu:#9aa3b2;--ac:#ff4d5e;--ok:#35d07f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif;padding:16px;max-width:1200px;margin:auto}
+h1{font-size:24px;margin:8px 0}h2{font-size:19px;margin:26px 0 10px}h3{font-size:15px;margin:0 0 6px}
+button{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:14px;padding:14px 20px;font-size:16px;font-weight:600;cursor:pointer}
+button:hover,button.on{background:var(--ac);border-color:var(--ac)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+input{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#12151b;color:var(--tx);font-size:15px;margin:4px 0 10px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;color:inherit;text-decoration:none;display:block}
+.card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#222}
+.card .b{padding:12px}.card p{margin:3px 0;color:var(--mu);font-size:13px}
+.sp{color:var(--ok)!important;font-weight:700}.tag{display:inline-block;background:#3a2f10;color:#ffd166;border-radius:20px;padding:3px 10px;font-size:12px;margin-top:4px}
+.chip{display:inline-block;background:#222833;border-radius:20px;padding:5px 12px;margin:3px;font-size:14px}
+#err{display:none;background:#3a1519;border:1px solid var(--ac);border-radius:14px;padding:14px;margin:12px 0;white-space:pre-wrap}
+.info{color:var(--mu);font-size:14px}.hide{display:none}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+.up{color:var(--ok)}.dn{color:var(--ac)}.table-wrap{overflow-x:auto}
+</style></head><body>
+<h1>🎬 YouTube Researcher</h1>
+<div id="err"></div>
+
+<details class="box" id="set"><summary><b>⚙️ Setting (pehle yahan key daalo)</b></summary>
+<label>YouTube API Key</label><input id="key" placeholder="AIza...">
+<label>Google Client ID (abhi zaroori nahi, sirf channel connect ke liye)</label><input id="cid" placeholder="xxxx.apps.googleusercontent.com">
+<button id="save">Save karo</button> <span id="sinfo" class="info"></span></details>
+
+<div class="row" id="cats">
+ <button data-c="cartoon">👶 Bachon ke Cartoon</button>
+ <button data-c="ai">🤖 AI Videos</button>
+ <button data-c="trending">🔥 Trending</button>
+</div>
+<div class="row hide" id="aisub">
+ <button data-c="ai_cartoon">AI Cartoon Kahani</button>
+ <button data-c="ai_facts">AI Facts</button>
+ <button data-c="ai_viral">AI Viral Clips</button>
+</div>
+<div class="row"><button id="refresh">🔄 Refresh (naya data)</button><button id="copy">📋 Copy Report</button></div>
+<details class="box"><summary><b>📺 Mera Channel (abhi phone pe file se seedha nahi chalega)</b></summary><p class="info">Google login ke liye file https:// address pe honi chahiye (GitHub Pages). Tab tak ye button sirf wajah batayega. Bahar wala data iske bina poora chalta hai.</p><button id="connect">🔗 Connect Channel</button></details>
+<div id="status"></div>
+<div id="out"></div>
+<div id="mine"></div>
+
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+const $=s=>document.querySelector(s),MEM={};let NOSAVE=false;
+const LS={g:k=>{try{const x=localStorage.getItem(k);if(x!==null)return JSON.parse(x)}catch{}return k in MEM?MEM[k]:null},
+s:(k,v)=>{MEM[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch{NOSAVE=true}}};
+const CATS={cartoon:{n:'Bachon ke Cartoon',q:['bachon ki kahani cartoon hindi','hindi cartoon kahani baccho ke liye']},
+ai_cartoon:{n:'AI Cartoon Kahani',q:['ai cartoon kahani hindi','ai generated cartoon story hindi']},
+ai_facts:{n:'AI Facts',q:['ai facts hindi','amazing facts ai hindi']},
+ai_viral:{n:'AI Viral Clips',q:['ai video viral','ai generated video trending']},
+trending:{n:'Trending (India)',q:null}};
+const STOP=new Set('the and for with this that you are from ke ki ka hai hain me mein se ko ye wo or aur ek ka kya hindi video videos new full part shorts short youtube का की के है हैं में से को और एक यह ये वो पर कि भी'.split(' '));
+let TOKEN=null,CUR=null,MY=null,KEY=LS.g('key')||'',CID=LS.g('cid')||'';
+$('#key').value=KEY;$('#cid').value=CID;if(!KEY)$('#set').open=true;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n).toLocaleString('en-IN');
+const showErr=m=>{const e=$('#err');e.style.display='block';e.textContent='⚠️ '+m};
+const clrErr=()=>$('#err').style.display='none';
+$('#save').onclick=()=>{KEY=$('#key').value.trim();CID=$('#cid').value.trim();LS.s('key',KEY);LS.s('cid',CID);$('#sinfo').textContent=NOSAVE?'⚠️ Ye browser save nahi kar raha: key sirf is baar chalegi, file dobara kholne pe phir daalni padegi.':'✅ Save ho gaya (sirf is browser me).'};
+
+async function call(url,tok){
+ let r,j={};
+ try{r=await fetch(url,tok?{headers:{Authorization:'Bearer '+tok}}:{})}catch{throw new Error('Internet ya network ki dikkat hai. Net check karo. Agar file seedha double-click se kholi hai to localhost se kholo (neeche wale steps).')}
+ try{j=await r.json()}catch{}
+ if(r.ok)return j;
+ const e=j.error||{},rs=(e.errors&&e.errors[0]&&e.errors[0].reason)||'',msg=e.message||'';
+ if(rs==='quotaExceeded'||rs==='dailyLimitExceeded'||rs==='rateLimitExceeded')throw new Error('YouTube ki aaj ki free limit khatam ho gayi. Kal dobara try karo (limit India me dopahar baad lagbhag 1:30 baje reset hoti hai). Tab tak purana saved data dikhega.');
+ if(/API key not valid|keyInvalid/i.test(rs+msg))throw new Error('API key galat hai. Setting me key dobara copy-paste karo (aage-peeche space na ho) aur Save dabao.');
+ if(rs==='accessNotConfigured'||/has not been used|disabled|SERVICE_DISABLED/i.test(msg))throw new Error('Google Cloud me ye API ON nahi hai. "YouTube Data API v3" aur "YouTube Analytics API" dono Enable karo, phir 2 minute ruko. ('+msg.slice(0,120)+')');
+ if(/referer|referrer|blocked/i.test(rs+msg))throw new Error('Is API key pe restriction laga hai, isliye phone se file kholne par block ho rahi hai. Google Cloud me key ke "Application restrictions" ko "None" kar do.');
+ if(r.status===401)throw new Error('Login ka time khatam ya galat. Connect Channel dobara dabao.');
+ if(r.status===403)throw new Error('Permission nahi mili ('+(rs||msg).slice(0,150)+'). Allow dabate waqt dono permission tick karo, aur Google account "Test user" me add hona chahiye.');
+ throw new Error('YouTube ne error diya: '+(msg||r.status));
+}
+const yt=(p,o,tok)=>call('https://www.googleapis.com/youtube/v3/'+p+'?'+new URLSearchParams({...o,...(tok?{}:{key:KEY})}),tok);
+const an=(o)=>call('https://youtubeanalytics.googleapis.com/v2/reports?'+new URLSearchParams(o),TOKEN);
+const secs=d=>{const m=/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d||'')||[];return (+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0)};
+const dur=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const daysOld=p=>Math.max((Date.now()-new Date(p))/864e5,1);
+const toks=t=>[...new Set(t.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(w=>w.length>2&&!STOP.has(w)&&!/^\d+$/.test(w)))];
+
+async function load(key,force){
+ clrErr();CUR=null;const c=LS.g('cache_'+key);
+ if(!force&&c&&Date.now()-c.t<216e5){render(key,c.v,c.t,true);return}
+ $('#status').textContent='⏳ YouTube se data la raha hu...';
+ try{
+  if(!KEY)throw new Error('Pehle Setting me YouTube API Key daalo aur Save dabao.');
+  const q=CATS[key].q;let items=[];
+  if(!q){items=(await yt('videos',{part:'snippet,statistics,contentDetails',chart:'mostPopular',regionCode:'IN',maxResults:20,hl:'hi'})).items||[]}
+  else{
+   const after=new Date(Date.now()-7*864e5).toISOString().split('.')[0]+'Z',ids=[];
+   const lists=[];for(const s of q){const r=await yt('search',{part:'snippet',q:s,type:'video',regionCode:'IN',relevanceLanguage:'hi',publishedAfter:after,order:'viewCount',maxResults:15});lists.push((r.items||[]).map(i=>i.id.videoId))}
+   for(let k=0;k<15;k++)lists.forEach(l=>{if(l[k]&&!ids.includes(l[k]))ids.push(l[k])});
+   if(ids.length)items=(await yt('videos',{part:'snippet,statistics,contentDetails',id:ids.slice(0,20).join(',')})).items||[];
+  }
+  const chIds=[...new Set(items.map(i=>i.snippet.channelId))],subs={};
+  for(let i=0;i<chIds.length;i+=50){const r=await yt('channels',{part:'statistics',id:chIds.slice(i,i+50).join(',')});(r.items||[]).forEach(x=>subs[x.id]=x.statistics)}
+  const v=items.map(i=>{const st=subs[i.snippet.channelId]||{};return{id:i.id,title:i.snippet.title,ch:i.snippet.channelTitle,chId:i.snippet.channelId,
+   thumb:(i.snippet.thumbnails.medium||i.snippet.thumbnails.default).url,views:+(i.statistics.viewCount||0),pub:i.snippet.publishedAt,
+   secs:secs(i.contentDetails.duration),subs:+(st.subscriberCount||0),hidden:!!st.hiddenSubscriberCount}}).filter(x=>x.secs>0);
+  const t=Date.now();LS.s('cache_'+key,{t,v});saveHist(key,v);render(key,v,t,false);
+ }catch(e){showErr(e.message);$('#status').textContent='';if(c)render(key,c.v,c.t,true)}
+}
+function prep(v){return v.map(x=>{const d=daysOld(x.pub);return{...x,days:d,vpd:Math.round(x.views/d),small:!x.hidden&&x.subs<1e5&&x.views>x.subs}}).sort((a,b)=>b.vpd-a.vpd)}
+function words(v,key){const qs=new Set(toks(((CATS[key]||{}).q||[]).join(' ')));const m={};v.forEach(x=>toks(x.title).forEach(w=>{m[w]=m[w]||{n:0,views:0};m[w].n++;m[w].views+=x.views}));
+ return Object.entries(m).filter(([w,o])=>o.n>=2&&!qs.has(w)).sort((a,b)=>b[1].n-a[1].n||b[1].views-a[1].views).slice(0,15)}
+function saveHist(key,v){const h=LS.g('hist')||{},d=new Date().toISOString().slice(0,10),w={};words(v,key).forEach(([k,o])=>w[k]=o.views);
+ const a=(h[key]||[]).filter(s=>s.d!==d);a.push({d,w});h[key]=a.slice(-30);LS.s('hist',h)}
+function prevHist(key){const a=(LS.g('hist')||{})[key]||[],d=new Date().toISOString().slice(0,10);return [...a].reverse().find(s=>s.d!==d)}
+const card=v=>`<a class="card" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><img src="${esc(v.thumb)}" loading="lazy" alt=""><div class="b"><h3>${esc(v.title)}</h3>
+<p>${esc(v.ch)} · ${v.hidden?'subscriber chhupe hain':fmt(v.subs)+' subscriber'}</p><p>${fmt(v.views)} views · ${v.days<2?'aaj/kal':Math.floor(v.days)+' din purani'} · ${dur(v.secs)}</p>
+<p class="sp">🔥 ${fmt(v.vpd)} views/din</p>${v.small?'<span class="tag">⭐ Chhote channel ki badi video</span>':''}</div></a>`;
+function render(key,raw,t,cached){
+ const v=prep(raw),sh=v.filter(x=>x.secs<=180),lg=v.filter(x=>x.secs>180),W=words(raw,key),ph=prevHist(key);
+ const myW=MY?new Set(MY.vids.flatMap(x=>toks(x.title))):null;
+ const nw=myW?W.filter(([w])=>!myW.has(w)).map(([w])=>w):null;
+ const peers=MY&&MY.subs>0?v.filter(x=>!x.hidden&&x.subs>=MY.subs/2&&x.subs<=MY.subs*2&&x.chId!==MY.id):null;
+ CUR={key,v,sh,lg,W,ph,nw,peers,t};
+ $('#status').innerHTML=`<span class="info">${esc(CATS[key].n)} · ${cached?'📦 saved data (6 ghante tak valid)':'✅ abhi laya'} · ${new Date(t).toLocaleString('en-IN')}${key==='trending'?' · Trending list me 7 din ka filter YouTube ki taraf se nahi hota':''}${NOSAVE?' · ⚠️ Is browser me data save nahi ho raha: key aur cache file dobara kholne pe chala jayega':''}</span>`;
+ const wl=W.length?W.map(([w,o])=>{let d='';if(ph&&ph.w[w]!=null){const df=o.views-ph.w[w];d=` <span class="${df>=0?'up':'dn'}">${df>=0?'▲':'▼'} ${fmt(Math.abs(df))}</span>`}return `<span class="chip">${esc(w)} ×${o.n}${d}</span>`}).join(''):'<span class="info">Koi shabd 2 baar se zyada nahi aaya.</span>';
+ $('#out').innerHTML=`<div class="box"><b>🔁 Baar baar aa rahe shabd</b> <span class="info">(search me daale shabd hata diye)</span>${ph?` <span class="info">(▲▼ = ${ph.d} ke mukable views)</span>`:' <span class="info">(pehli baar save hua, agli baar badhat/ghatat dikhega)</span>'}<br>${wl}</div>
+ <div class="box"><b>💡 Jo topic chal raha hai par maine nahi banaya</b><br>${nw===null?'<span class="info">Channel connect karo, tab bata paunga.</span>':nw.length?nw.map(w=>`<span class="chip">${esc(w)}</span>`).join(''):'<span class="info">Sab chalte shabd aapke titles me pehle se hain.</span>'}</div>
+ ${peers&&peers.length?`<h2>🤝 Aapke size ke channels (${fmt(MY.subs/2)} – ${fmt(MY.subs*2)} subs)</h2><div class="grid">${peers.map(card).join('')}</div>`:peers?'<h2>🤝 Aapke size ke channels</h2><span class="info">Is list me koi nahi mila.</span>':''}
+ <h2>🩳 Shorts (3 min ya kam) — ${sh.length}</h2><div class="grid">${sh.map(card).join('')||'<span class="info">Koi nahi.</span>'}</div>
+ <h2>🎞️ Lambi video — ${lg.length}</h2><div class="grid">${lg.map(card).join('')||'<span class="info">Koi nahi.</span>'}</div>`;
+}
+document.querySelectorAll('#cats button,#aisub button').forEach(b=>b.onclick=()=>{const c=b.dataset.c;
+ document.querySelectorAll('#cats button,#aisub button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+ if(c==='ai'){$('#aisub').classList.toggle('hide',false);return}$('#aisub').classList.toggle('hide',!c.startsWith('ai'));window.ACT=c;load(c,false)});
+$('#refresh').onclick=()=>window.ACT?load(window.ACT,true):showErr('Pehle koi category dabao.');
+
+/* ---------- MERA CHANNEL ---------- */
+$('#connect').onclick=()=>{clrErr();
+ if(location.protocol!=='https:'&&location.hostname!=='localhost'&&location.hostname!=='127.0.0.1')return showErr('Channel connect phone me file se seedha nahi chalega, kyunki Google login sirf https:// wale address pe (ya computer ke localhost pe) chalta hai. Is file ko GitHub Pages pe daalke us address se kholo.');
+ if(!CID)return showErr('Pehle Setting me Google Client ID daalo aur Save dabao.');
+ if(!window.google||!google.accounts)return showErr('Google login nahi khula. Ya to net nahi hai, ya file seedha double-click se kholi hai. File ko localhost se kholo: http://localhost:8000/youtube-researcher.html');
+ try{google.accounts.oauth2.initTokenClient({client_id:CID,scope:'https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly',
+  callback:r=>{if(r.error)return showErr('Login nahi hua ('+r.error+'). Client ID check karo, aur localhost wala address Google me "Authorized JavaScript origins" me daala hai ya nahi dekho.');TOKEN=r.access_token;loadMine()},
+  error_callback:e=>showErr('Login window band ho gayi ya block hui ('+(e.type||'error')+'). Popup allow karo aur dobara try karo.')}).requestAccessToken()}
+ catch(e){showErr('Login shuru nahi ho paya: '+e.message)}};
+const ymd=d=>d.toISOString().slice(0,10);
+async function loadMine(){
+ $('#mine').innerHTML='<div class="box">⏳ Aapke channel ka data la raha hu...</div>';
+ try{
+  const ch=(await yt('channels',{part:'snippet,statistics,contentDetails',mine:true},TOKEN)).items?.[0];
+  if(!ch)throw new Error('Is Google account pe koi YouTube channel nahi mila. Wahi account chuno jisme aapka channel hai.');
+  const up=ch.contentDetails.relatedPlaylists.uploads,pl=await yt('playlistItems',{part:'contentDetails',playlistId:up,maxResults:50},TOKEN);
+  const ids=(pl.items||[]).map(i=>i.contentDetails.videoId);
+  const vr=ids.length?(await yt('videos',{part:'snippet,statistics,contentDetails',id:ids.join(',')},TOKEN)).items:[];
+  const vids=vr.map(i=>({id:i.id,title:i.snippet.title,desc:i.snippet.description||'',pub:i.snippet.publishedAt,views:+(i.statistics.viewCount||0),secs:secs(i.contentDetails.duration)})).sort((a,b)=>new Date(b.pub)-new Date(a.pub));
+  MY={id:ch.id,name:ch.snippet.title,subs:+(ch.statistics.subscriberCount||0),vids,avg:vids.length?vids.reduce((s,x)=>s+x.views,0)/vids.length:0,an:{},miss:[]};
+  const end=new Date(Date.now()-2*864e5),d=n=>ymd(new Date(end-n*864e5)),base={ids:'channel==MINE'};
+  const run=async(k,o)=>{try{MY.an[k]=await an({...base,...o})}catch(e){MY.miss.push(k+': '+e.message)}};
+  await Promise.all([
+   run('tot1',{startDate:d(27),endDate:d(0),metrics:'views,estimatedMinutesWatched,averageViewDuration,subscribersGained'}),
+   run('tot0',{startDate:d(55),endDate:d(28),metrics:'views,estimatedMinutesWatched,averageViewDuration,subscribersGained'}),
+   run('vid',{startDate:ymd(new Date(ch.snippet.publishedAt)),endDate:d(0),dimensions:'video',metrics:'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained',sort:'-views',maxResults:200}),
+   run('src',{startDate:d(27),endDate:d(0),dimensions:'insightTrafficSourceType',metrics:'views',sort:'-views'}),
+   vids[0]?run('ret',{startDate:ymd(new Date(vids[0].pub)),endDate:d(0),dimensions:'elapsedVideoTimeRatio',metrics:'audienceWatchRatio',filters:'video=='+vids[0].id}):0]);
+  renderMine();if(window.ACT&&LS.g('cache_'+window.ACT))render(window.ACT,LS.g('cache_'+window.ACT).v,LS.g('cache_'+window.ACT).t,true);
+ }catch(e){$('#mine').innerHTML='';showErr(e.message)}
+}
+const SRC={SHORTS:'Shorts feed',YT_SEARCH:'YouTube Search',SUGGESTED_VIDEO:'Suggested video',BROWSE:'Home/Browse',EXT_URL:'Bahar ki website',NOTIFICATION:'Notification',YT_CHANNEL:'Channel page',NO_LINK_OTHER:'Direct/anya',PLAYLIST:'Playlist',YT_OTHER_PAGE:'YouTube ke anya page',RELATED_VIDEO:'Related video'};
+function renderMine(){
+ const M=MY,a=M.an,nd='<span class="dn">data nahi mila</span>',rows=a.vid?.rows||[],map={};rows.forEach(r=>map[r[0]]=r);
+ const cmp=(i,n)=>{const x=a.tot1?.rows?.[0]?.[i],y=a.tot0?.rows?.[0]?.[i];if(x==null||y==null)return `<tr><td>${n}</td><td colspan=3>${nd}</td></tr>`;const df=y?((x-y)/y*100):null;
+  return `<tr><td>${n}</td><td>${fmt(Math.round(x))}</td><td>${fmt(Math.round(y))}</td><td class="${x>=y?'up':'dn'}">${df==null?'-':(df>=0?'▲ +':'▼ ')+df.toFixed(0)+'%'}</td></tr>`};
+ const vrow=v=>{const r=map[v.id];return `<tr><td>${esc(v.title)}</td><td>${fmt(v.views)}</td><td class="${v.views>=M.avg?'up':'dn'}">${v.views>=M.avg?'average se upar':'average se neeche'}</td>
+  <td>${r?'+'+r[5]:nd}</td><td>${r?Math.round(r[3])+' sec ('+r[4].toFixed(0)+'%)':nd}</td></tr>`};
+ const issues=[];M.vids.forEach(v=>{const w=v.desc.trim().split(/\s+/).filter(Boolean).length;if(w<50)issues.push(`📝 "${v.title}" — description ${w} shabd (50 se kam)`);if(v.title.length>70)issues.push(`✂️ "${v.title}" — title ${v.title.length} akshar (70 se lamba)`)});
+ for(let i=0;i<M.vids.length-1;i++){const g=(new Date(M.vids[i].pub)-new Date(M.vids[i+1].pub))/864e5;if(g>7)issues.push(`⏳ "${M.vids[i+1].title}" aur "${M.vids[i].title}" ke beech ${Math.round(g)} din ka gap`)}
+ if(M.vids[0]){const g=(Date.now()-new Date(M.vids[0].pub))/864e5;if(g>7)issues.push(`⏳ Aakhri upload ko ${Math.round(g)} din ho gaye`)}
+ M.issues=issues;let drop=nd;const rr=a.ret?.rows;
+ if(rr&&rr.length>2){let bi=1,bd=0;for(let i=1;i<rr.length;i++){const d=rr[i-1][1]-rr[i][1];if(d>bd){bd=d;bi=i}}drop=`Sabse nayi video me log sabse zyada <b>${Math.round(rr[bi][0]*100)}%</b> hisse ke aas paas bhaage (wahan ${(bd*100).toFixed(1)}% ki giravat).`}
+ M.drop=drop.replace(/<[^>]+>/g,'');
+ const src=a.src?.rows,tot=src?src.reduce((s,r)=>s+r[1],0):0;
+ $('#mine').innerHTML=`<h2>📺 ${esc(M.name)} — ${fmt(M.subs)} subscriber</h2>
+ <div class="box"><b>Pichhle 28 din vs usse pehle ke 28 din</b>${a.tot1&&a.tot0?'':'<br>'+nd}<div class="table-wrap"><table><tr><th></th><th>Abhi</th><th>Pehle</th><th>Badlav</th></tr>${cmp(0,'Views')}${cmp(1,'Watch time (minute)')}${cmp(2,'Average dekhne ka time (sec)')}${cmp(3,'Naye subscriber')}</table></div><span class="info">Data me 2 din ki deri hoti hai.</span></div>
+ <div class="box"><b>Views kahan se aa rahe hain (pichhle 28 din)</b><br>${src?src.map(r=>`<span class="chip">${SRC[r[0]]||esc(r[0])}: ${fmt(r[1])} (${tot?Math.round(r[1]/tot*100):0}%)</span>`).join(''):nd}</div>
+ <div class="box"><b>Log kahan se bhaag rahe hain</b><br>${drop}<br><span class="info">Ye sirf sabse nayi video ke liye hai.</span></div>
+ <div class="box"><b>Thumbnail pe click (CTR)</b><br>YouTube ne ye data API se nahi diya. Ye sirf YouTube Studio me dikhta hai.</div>
+ <div class="box"><b>Meri videos</b> <span class="info">(channel average = ${fmt(Math.round(M.avg))} views, ${M.vids.length} latest video par)</span><div class="table-wrap"><table><tr><th>Title</th><th>Views</th><th>Haal</th><th>Subscriber aaye</th><th>Dekhne ka time</th></tr>${M.vids.map(vrow).join('')}</table></div></div>
+ <div class="box"><b>Chhoti galtiyaan (${issues.length})</b><br>${issues.length?issues.map(esc).join('<br>'):'Koi nahi mili 👍'}</div>
+ ${M.miss.length?`<div class="box"><b>Ye data nahi mila</b><br>${M.miss.map(esc).join('<br>')}</div>`:''}`;
+}
+/* ---------- REPORT ---------- */
+$('#copy').onclick=async()=>{
+ const L=[];L.push('YOUTUBE RESEARCH REPORT — '+new Date().toLocaleString('en-IN'));
+ if(CUR){L.push('','CATEGORY: '+CATS[CUR.key].n,'Baar baar aaye shabd: '+(CUR.W.map(([w,o])=>w+' x'+o.n).join(', ')||'koi nahi'));
+  L.push('Jo topic chal raha hai par maine nahi banaya: '+(CUR.nw?CUR.nw.join(', ')||'koi nahi':'(channel connect nahi hai)'));
+  const f=(t,a)=>{L.push('',t+' ('+a.length+')');a.forEach((x,i)=>L.push(`${i+1}. ${x.title} | ${x.ch} | ${x.hidden?'subs chhupe':fmt(x.subs)+' subs'} | ${fmt(x.views)} views | ${Math.floor(x.days)} din | ${dur(x.secs)} | ${fmt(x.vpd)} views/din${x.small?' | CHHOTE CHANNEL KI BADI VIDEO':''} | https://www.youtube.com/watch?v=${x.id}`))};
+  f('SHORTS',CUR.sh);f('LAMBI VIDEO',CUR.lg)}else L.push('','(Koi category load nahi hai)');
+ if(MY){const a=MY.an,g=(k,i)=>a[k]?.rows?.[0]?.[i];L.push('','MERA CHANNEL: '+MY.name+' | '+fmt(MY.subs)+' subs | average '+fmt(Math.round(MY.avg))+' views/video',
+  '28 din vs pehle 28 din: views '+(g('tot1',0)??'data nahi mila')+' vs '+(g('tot0',0)??'data nahi mila')+' | naye subs '+(g('tot1',3)??'data nahi mila')+' vs '+(g('tot0',3)??'data nahi mila'),
+  'Traffic: '+(a.src?.rows?a.src.rows.map(r=>(SRC[r[0]]||r[0])+' '+r[1]).join(', '):'data nahi mila'),'Log bhaage: '+MY.drop,'Thumbnail CTR: YouTube ne ye data nahi diya.',
+  'Meri videos:');MY.vids.forEach(v=>L.push(`- ${v.title} | ${fmt(v.views)} views | ${v.views>=MY.avg?'average se upar':'average se neeche'}`));
+  L.push('Galtiyaan:',...(MY.issues.length?MY.issues:['koi nahi']))}
+ L.push('','Aaj banau to kya banau, aur kya bilkul na banau?');
+ const txt=L.join('\n');try{await navigator.clipboard.writeText(txt);clrErr();$('#status').textContent='✅ Report copy ho gayi.'}
+ catch{const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();$('#status').textContent='✅ Report copy ho gayi.'}};
+</script></body></html>
