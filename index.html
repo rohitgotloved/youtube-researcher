@@ -17,17 +17,19 @@ input{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);ba
 .sp{color:var(--ok)!important;font-weight:700}.tag{display:inline-block;background:#3a2f10;color:#ffd166;border-radius:20px;padding:3px 10px;font-size:12px;margin-top:4px}
 .chip{display:inline-block;background:#222833;border-radius:20px;padding:5px 12px;margin:3px;font-size:14px}
 #err{display:none;background:#3a1519;border:1px solid var(--ac);border-radius:14px;padding:14px;margin:12px 0;white-space:pre-wrap}
-.info{color:var(--mu);font-size:14px}.hide{display:none}
+.info{color:var(--mu);font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}#gear{padding:8px 14px;border-radius:12px;font-size:14px;white-space:nowrap}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}.modal.show{display:flex}.modal .box{width:100%;max-width:480px;margin:0}.hide{display:none}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
 .up{color:var(--ok)}.dn{color:var(--ac)}.table-wrap{overflow-x:auto}
 </style></head><body>
-<h1>🎬 YouTube Researcher</h1>
+<div class="top"><h1>🎬 YouTube Researcher</h1><button id="gear">⚙️ Settings</button></div>
 <div id="err"></div>
 
-<details class="box" id="set"><summary><b>⚙️ Setting (pehle yahan key daalo)</b></summary>
+<div class="modal" id="set"><div class="box"><b>⚙️ Setting (pehle yahan key daalo)</b><br><br>
 <label>YouTube API Key</label><input id="key" placeholder="AIza...">
 <label>Google Client ID (abhi zaroori nahi, sirf channel connect ke liye)</label><input id="cid" placeholder="xxxx.apps.googleusercontent.com">
-<button id="save">Save karo</button> <span id="sinfo" class="info"></span></details>
+<button id="save">Save karo</button> <button id="close">Band karo</button> <span id="sinfo" class="info"></span></div></div>
 
 <div class="row" id="cats">
  <button data-c="cartoon">👶 Bachon ke Cartoon</button>
@@ -57,12 +59,13 @@ ai_viral:{n:'AI Viral Clips',q:['ai video viral','ai generated video trending']}
 trending:{n:'Trending (India)',q:null}};
 const STOP=new Set('the and for with this that you are from ke ki ka hai hain me mein se ko ye wo or aur ek ka kya hindi video videos new full part shorts short youtube का की के है हैं में से को और एक यह ये वो पर कि भी'.split(' '));
 let TOKEN=null,CUR=null,MY=null,KEY=LS.g('key')||'',CID=LS.g('cid')||'';
-$('#key').value=KEY;$('#cid').value=CID;if(!KEY)$('#set').open=true;
+const openSet=()=>{$('#key').value=KEY;$('#cid').value=CID;$('#sinfo').textContent='';$('#set').classList.add('show')},closeSet=()=>$('#set').classList.remove('show');
+$('#gear').onclick=openSet;$('#close').onclick=closeSet;$('#set').onclick=e=>{if(e.target===$('#set')&&KEY)closeSet()};if(!KEY)openSet();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n).toLocaleString('en-IN');
 const showErr=m=>{const e=$('#err');e.style.display='block';e.textContent='⚠️ '+m};
 const clrErr=()=>$('#err').style.display='none';
-$('#save').onclick=()=>{KEY=$('#key').value.trim();CID=$('#cid').value.trim();LS.s('key',KEY);LS.s('cid',CID);$('#sinfo').textContent=NOSAVE?'⚠️ Ye browser save nahi kar raha: key sirf is baar chalegi, file dobara kholne pe phir daalni padegi.':'✅ Save ho gaya (sirf is browser me).'};
+$('#save').onclick=()=>{const k=$('#key').value.trim();if(!k){$('#sinfo').textContent='⚠️ Pehle YouTube API Key daalo.';return}KEY=k;CID=$('#cid').value.trim();LS.s('key',KEY);LS.s('cid',CID);closeSet();clrErr();$('#status').textContent=NOSAVE?'⚠️ Ye browser save nahi kar raha: key sirf is baar chalegi, file dobara kholne pe phir daalni padegi.':'✅ Save ho gaya (sirf is browser me).'};
 
 async function call(url,tok){
  let r,j={};
