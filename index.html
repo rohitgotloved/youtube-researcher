@@ -18,12 +18,12 @@ input{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);ba
 .chip{display:inline-block;background:#222833;border-radius:20px;padding:5px 12px;margin:3px;font-size:14px}
 #err{display:none;background:#3a1519;border:1px solid var(--ac);border-radius:14px;padding:14px;margin:12px 0;white-space:pre-wrap}
 .info{color:var(--mu);font-size:14px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:10px}#gear{padding:8px 14px;border-radius:12px;font-size:14px;white-space:nowrap}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}#gear,#logout{padding:8px 14px;border-radius:12px;font-size:14px;white-space:nowrap}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}.modal.show{display:flex}.modal .box{width:100%;max-width:480px;margin:0}.hide{display:none}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
 .up{color:var(--ok)}.dn{color:var(--ac)}.table-wrap{overflow-x:auto}
 </style></head><body>
-<div class="top"><h1>🎬 YouTube Researcher</h1><button id="gear">⚙️ Settings</button></div>
+<div class="top"><h1>🎬 YouTube Researcher</h1><div class="row" style="margin:0"><button id="gear">⚙️ Settings</button><button id="logout">🚪 Logout</button></div></div>
 <div id="err"></div>
 
 <div class="modal" id="set"><div class="box"><b>⚙️ Setting (pehle yahan key daalo)</b><br><br>
@@ -49,9 +49,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
 
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script>
-const $=s=>document.querySelector(s),MEM={};let NOSAVE=false;
+const $=s=>document.querySelector(s),MEM={},MEMC={};let NOSAVE=false;
 const LS={g:k=>{try{const x=localStorage.getItem(k);if(x!==null)return JSON.parse(x)}catch{}return k in MEM?MEM[k]:null},
-s:(k,v)=>{MEM[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch{NOSAVE=true}}};
+s:(k,v)=>{MEM[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch{NOSAVE=true}},
+d:k=>{delete MEM[k];try{localStorage.removeItem(k)}catch{}}};
 const CATS={cartoon:{n:'Bachon ke Cartoon',q:['bachon ki kahani cartoon hindi','hindi cartoon kahani baccho ke liye']},
 ai_cartoon:{n:'AI Cartoon Kahani',q:['ai cartoon kahani hindi','ai generated cartoon story hindi']},
 ai_facts:{n:'AI Facts',q:['ai facts hindi','amazing facts ai hindi']},
@@ -89,7 +90,7 @@ const daysOld=p=>Math.max((Date.now()-new Date(p))/864e5,1);
 const toks=t=>[...new Set(t.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(w=>w.length>2&&!STOP.has(w)&&!/^\d+$/.test(w)))];
 
 async function load(key,force){
- clrErr();CUR=null;const c=LS.g('cache_'+key);
+ clrErr();CUR=null;const c=MEMC[key];
  if(!force&&c&&Date.now()-c.t<216e5){render(key,c.v,c.t,true);return}
  $('#status').textContent='⏳ YouTube se data la raha hu...';
  try{
@@ -107,7 +108,7 @@ async function load(key,force){
   const v=items.map(i=>{const st=subs[i.snippet.channelId]||{};return{id:i.id,title:i.snippet.title,ch:i.snippet.channelTitle,chId:i.snippet.channelId,
    thumb:(i.snippet.thumbnails.medium||i.snippet.thumbnails.default).url,views:+(i.statistics.viewCount||0),pub:i.snippet.publishedAt,
    secs:secs(i.contentDetails.duration),subs:+(st.subscriberCount||0),hidden:!!st.hiddenSubscriberCount}}).filter(x=>x.secs>0);
-  const t=Date.now();LS.s('cache_'+key,{t,v});saveHist(key,v);render(key,v,t,false);
+  const t=Date.now();MEMC[key]={t,v};saveHist(key,v);render(key,v,t,false);
  }catch(e){showErr(e.message);$('#status').textContent='';if(c)render(key,c.v,c.t,true)}
 }
 function prep(v){return v.map(x=>{const d=daysOld(x.pub);return{...x,days:d,vpd:Math.round(x.views/d),small:!x.hidden&&x.subs<1e5&&x.views>x.subs}}).sort((a,b)=>b.vpd-a.vpd)}
@@ -135,7 +136,7 @@ function render(key,raw,t,cached){
 }
 document.querySelectorAll('#cats button,#aisub button').forEach(b=>b.onclick=()=>{const c=b.dataset.c;
  document.querySelectorAll('#cats button,#aisub button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
- if(c==='ai'){$('#aisub').classList.toggle('hide',false);return}$('#aisub').classList.toggle('hide',!c.startsWith('ai'));window.ACT=c;load(c,false)});
+ if(c==='ai'){$('#aisub').classList.toggle('hide',false);return}$('#aisub').classList.toggle('hide',!c.startsWith('ai'));window.ACT=c;LS.s('lastcat',c);load(c,false)});
 $('#refresh').onclick=()=>window.ACT?load(window.ACT,true):showErr('Pehle koi category dabao.');
 
 /* ---------- MERA CHANNEL ---------- */
@@ -166,7 +167,7 @@ async function loadMine(){
    run('vid',{startDate:ymd(new Date(ch.snippet.publishedAt)),endDate:d(0),dimensions:'video',metrics:'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained',sort:'-views',maxResults:200}),
    run('src',{startDate:d(27),endDate:d(0),dimensions:'insightTrafficSourceType',metrics:'views',sort:'-views'}),
    vids[0]?run('ret',{startDate:ymd(new Date(vids[0].pub)),endDate:d(0),dimensions:'elapsedVideoTimeRatio',metrics:'audienceWatchRatio',filters:'video=='+vids[0].id}):0]);
-  renderMine();if(window.ACT&&LS.g('cache_'+window.ACT))render(window.ACT,LS.g('cache_'+window.ACT).v,LS.g('cache_'+window.ACT).t,true);
+  renderMine();if(window.ACT&&MEMC[window.ACT])render(window.ACT,MEMC[window.ACT].v,MEMC[window.ACT].t,true);
  }catch(e){$('#mine').innerHTML='';showErr(e.message)}
 }
 const SRC={SHORTS:'Shorts feed',YT_SEARCH:'YouTube Search',SUGGESTED_VIDEO:'Suggested video',BROWSE:'Home/Browse',EXT_URL:'Bahar ki website',NOTIFICATION:'Notification',YT_CHANNEL:'Channel page',NO_LINK_OTHER:'Direct/anya',PLAYLIST:'Playlist',YT_OTHER_PAGE:'YouTube ke anya page',RELATED_VIDEO:'Related video'};
@@ -207,4 +208,17 @@ $('#copy').onclick=async()=>{
  L.push('','Aaj banau to kya banau, aur kya bilkul na banau?');
  const txt=L.join('\n');try{await navigator.clipboard.writeText(txt);clrErr();$('#status').textContent='✅ Report copy ho gayi.'}
  catch{const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();$('#status').textContent='✅ Report copy ho gayi.'}};
+/* ---------- LOGOUT ---------- */
+$('#logout').onclick=()=>{
+ try{if(TOKEN&&window.google&&google.accounts)google.accounts.oauth2.revoke(TOKEN,()=>{})}catch{}
+ TOKEN=null;MY=null;CUR=null;CID='';window.ACT=null;LS.d('cid');LS.d('lastcat');
+ Object.keys(MEMC).forEach(k=>delete MEMC[k]);
+ try{Object.keys(localStorage).filter(k=>k.startsWith('cache_')).forEach(k=>localStorage.removeItem(k))}catch{}
+ $('#cid').value='';$('#out').innerHTML='';$('#mine').innerHTML='';clrErr();
+ document.querySelectorAll('[data-c]').forEach(b=>b.classList.remove('on'));$('#aisub').classList.add('hide');
+ $('#status').textContent='✅ Logout ho gaya: Client ID aur data hata diya.'};
+/* ---------- PAGE KHULNE PE ---------- */
+try{Object.keys(localStorage).filter(k=>k.startsWith('cache_')).forEach(k=>localStorage.removeItem(k))}catch{}
+$('#key').value=KEY;$('#cid').value=CID;
+{const lc=LS.g('lastcat');if(KEY&&lc&&CATS[lc]){window.ACT=lc;document.querySelectorAll('[data-c]').forEach(b=>{if(b.dataset.c===lc)b.classList.add('on')});if(lc.startsWith('ai'))$('#aisub').classList.remove('hide');load(lc,true)}}
 </script></body></html>
