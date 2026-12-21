@@ -59,7 +59,7 @@ ai_facts:{n:'AI Facts',q:['ai facts hindi','amazing facts ai hindi']},
 ai_viral:{n:'AI Viral Clips',q:['ai video viral','ai generated video trending']},
 trending:{n:'Trending (India)',q:null}};
 const STOP=new Set('the and for with this that you are from ke ki ka hai hain me mein se ko ye wo or aur ek ka kya hindi video videos new full part shorts short youtube का की के है हैं में से को और एक यह ये वो पर कि भी'.split(' '));
-let TOKEN=null,CUR=null,MY=null,KEY=LS.g('key')||'',CID=LS.g('cid')||'';
+let AUTO=false,TOKEN=null,CUR=null,MY=null,KEY=LS.g('key')||'',CID=LS.g('cid')||'';
 const openSet=()=>{$('#key').value=KEY;$('#cid').value=CID;$('#sinfo').textContent='';$('#set').classList.add('show')},closeSet=()=>$('#set').classList.remove('show');
 $('#gear').onclick=openSet;$('#close').onclick=closeSet;$('#set').onclick=e=>{if(e.target===$('#set')&&KEY)closeSet()};if(!KEY)openSet();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -140,13 +140,13 @@ document.querySelectorAll('#cats button,#aisub button').forEach(b=>b.onclick=()=
 $('#refresh').onclick=()=>window.ACT?load(window.ACT,true):showErr('Pehle koi category dabao.');
 
 /* ---------- MERA CHANNEL ---------- */
-$('#connect').onclick=()=>{clrErr();
+$('#connect').onclick=(ev)=>{AUTO=ev==='auto';clrErr();
  if(location.protocol!=='https:'&&location.hostname!=='localhost'&&location.hostname!=='127.0.0.1')return showErr('Channel connect phone me file se seedha nahi chalega, kyunki Google login sirf https:// wale address pe (ya computer ke localhost pe) chalta hai. Is file ko GitHub Pages pe daalke us address se kholo.');
  if(!CID)return showErr('Pehle Setting me Google Client ID daalo aur Save dabao.');
  if(!window.google||!google.accounts)return showErr('Google login nahi khula. Ya to net nahi hai, ya file seedha double-click se kholi hai. File ko localhost se kholo: http://localhost:8000/youtube-researcher.html');
  try{google.accounts.oauth2.initTokenClient({client_id:CID,scope:'https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly',
-  callback:r=>{if(r.error)return showErr('Login nahi hua ('+r.error+'). Client ID check karo, aur localhost wala address Google me "Authorized JavaScript origins" me daala hai ya nahi dekho.');TOKEN=r.access_token;loadMine()},
-  error_callback:e=>showErr('Login window band ho gayi ya block hui ('+(e.type||'error')+'). Popup allow karo aur dobara try karo.')}).requestAccessToken()}
+  callback:r=>{if(r.error)return showErr(AUTO?SILENTMSG:'Login nahi hua ('+r.error+'). Client ID check karo, aur localhost wala address Google me "Authorized JavaScript origins" me daala hai ya nahi dekho.');TOKEN=r.access_token;LS.s('tok',{t:TOKEN,exp:Date.now()+(+r.expires_in||3600)*1000-6e4});loadMine()},
+  error_callback:e=>showErr(AUTO?SILENTMSG:'Login window band ho gayi ya block hui ('+(e.type||'error')+'). Popup allow karo aur dobara try karo.')}).requestAccessToken()}
  catch(e){showErr('Login shuru nahi ho paya: '+e.message)}};
 const ymd=d=>d.toISOString().slice(0,10);
 async function loadMine(){
@@ -159,7 +159,7 @@ async function loadMine(){
   const vr=ids.length?(await yt('videos',{part:'snippet,statistics,contentDetails',id:ids.join(',')},TOKEN)).items:[];
   const vids=vr.map(i=>({id:i.id,title:i.snippet.title,desc:i.snippet.description||'',pub:i.snippet.publishedAt,views:+(i.statistics.viewCount||0),secs:secs(i.contentDetails.duration)})).sort((a,b)=>new Date(b.pub)-new Date(a.pub));
   MY={id:ch.id,name:ch.snippet.title,subs:+(ch.statistics.subscriberCount||0),vids,avg:vids.length?vids.reduce((s,x)=>s+x.views,0)/vids.length:0,an:{},miss:[]};
-  const end=new Date(Date.now()-2*864e5),d=n=>ymd(new Date(end-n*864e5)),base={ids:'channel==MINE'};
+  LS.s('chan',{id:MY.id,name:MY.name,subs:MY.subs});const end=new Date(Date.now()-2*864e5),d=n=>ymd(new Date(end-n*864e5)),base={ids:'channel==MINE'};
   const run=async(k,o)=>{try{MY.an[k]=await an({...base,...o})}catch(e){MY.miss.push(k+': '+e.message)}};
   await Promise.all([
    run('tot1',{startDate:d(27),endDate:d(0),metrics:'views,estimatedMinutesWatched,averageViewDuration,subscribersGained'}),
@@ -211,14 +211,22 @@ $('#copy').onclick=async()=>{
 /* ---------- LOGOUT ---------- */
 $('#logout').onclick=()=>{
  try{if(TOKEN&&window.google&&google.accounts)google.accounts.oauth2.revoke(TOKEN,()=>{})}catch{}
- TOKEN=null;MY=null;CUR=null;CID='';window.ACT=null;LS.d('cid');LS.d('lastcat');
+ TOKEN=null;MY=null;CUR=null;CID='';KEY='';window.ACT=null;['cid','key','lastcat','chan','tok'].forEach(k=>LS.d(k));
  Object.keys(MEMC).forEach(k=>delete MEMC[k]);
  try{Object.keys(localStorage).filter(k=>k.startsWith('cache_')).forEach(k=>localStorage.removeItem(k))}catch{}
- $('#cid').value='';$('#out').innerHTML='';$('#mine').innerHTML='';clrErr();
+ $('#cid').value='';$('#key').value='';$('#out').innerHTML='';$('#mine').innerHTML='';clrErr();
  document.querySelectorAll('[data-c]').forEach(b=>b.classList.remove('on'));$('#aisub').classList.add('hide');
- $('#status').textContent='✅ Logout ho gaya: Client ID aur data hata diya.'};
+ $('#status').textContent='✅ Logout ho gaya: Client ID, API key, channel aur data hata diya.';openSet()};
 /* ---------- PAGE KHULNE PE ---------- */
 try{Object.keys(localStorage).filter(k=>k.startsWith('cache_')).forEach(k=>localStorage.removeItem(k))}catch{}
+const SILENTMSG='⚠️ Channel apne aap dobara nahi judh paya (Google bina click ke login nahi karne deta). Ek baar 🔗 Connect Channel dabao.';
+try{localStorage.setItem('_p','1');localStorage.removeItem('_p')}catch{NOSAVE=true}
 $('#key').value=KEY;$('#cid').value=CID;
-{const lc=LS.g('lastcat');if(KEY&&lc&&CATS[lc]){window.ACT=lc;document.querySelectorAll('[data-c]').forEach(b=>{if(b.dataset.c===lc)b.classList.add('on')});if(lc.startsWith('ai'))$('#aisub').classList.remove('hide');load(lc,true)}}
+async function restore(){
+ const ch=LS.g('chan'),tk=LS.g('tok');if(!ch||!CID)return;
+ if(tk&&tk.exp>Date.now()){TOKEN=tk.t;await loadMine();if(MY)return;TOKEN=null;LS.d('tok');if(!/Login ka time/.test($('#err').textContent))return}
+ let n=0;while((!window.google||!google.accounts)&&n++<50)await new Promise(r=>setTimeout(r,100));
+ $('#connect').onclick('auto')}
+restore();
+{const lc=LS.g('lastcat')||'trending';if(KEY&&CATS[lc]){window.ACT=lc;document.querySelectorAll('[data-c]').forEach(b=>{if(b.dataset.c===lc)b.classList.add('on')});if(lc.startsWith('ai'))$('#aisub').classList.remove('hide');load(lc,true)}}
 </script></body></html>
