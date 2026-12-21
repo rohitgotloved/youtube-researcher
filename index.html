@@ -42,7 +42,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
  <button data-c="ai_viral">AI Viral Clips</button>
 </div>
 <div class="row"><button id="refresh">🔄 Refresh (naya data)</button><button id="copy">📋 Copy Report</button></div>
-<details class="box"><summary><b>📺 Mera Channel (abhi phone pe file se seedha nahi chalega)</b></summary><p class="info">Google login ke liye file https:// address pe honi chahiye (GitHub Pages). Tab tak ye button sirf wajah batayega. Bahar wala data iske bina poora chalta hai.</p><button id="connect">🔗 Connect Channel</button></details>
+<details class="box" id="chbox"><summary><b>📺 Mera Channel (abhi phone pe file se seedha nahi chalega)</b></summary><p class="info">Google login ke liye file https:// address pe honi chahiye (GitHub Pages). Tab tak ye button sirf wajah batayega. Bahar wala data iske bina poora chalta hai.</p><button id="connect">🔗 Connect Channel</button></details>
 <div id="status"></div>
 <div id="out"></div>
 <div id="mine"></div>
@@ -66,7 +66,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=n=>Number(n).toLocaleString('en-IN');
 const showErr=m=>{const e=$('#err');e.style.display='block';e.textContent='⚠️ '+m};
 const clrErr=()=>$('#err').style.display='none';
-$('#save').onclick=()=>{const k=$('#key').value.trim();if(!k){$('#sinfo').textContent='⚠️ Pehle YouTube API Key daalo.';return}KEY=k;CID=$('#cid').value.trim();LS.s('key',KEY);LS.s('cid',CID);closeSet();clrErr();$('#status').textContent=NOSAVE?'⚠️ Ye browser save nahi kar raha: key sirf is baar chalegi, file dobara kholne pe phir daalni padegi.':'✅ Save ho gaya (sirf is browser me).'};
+$('#save').onclick=()=>{const k=$('#key').value.trim();if(!k){$('#sinfo').textContent='⚠️ Pehle YouTube API Key daalo.';return}KEY=k;CID=$('#cid').value.trim();LS.s('key',KEY);LS.s('cid',CID);closeSet();clrErr();$('#status').textContent=NOSAVE?'⚠️ Ye browser save nahi kar raha: key sirf is baar chalegi, file dobara kholne pe phir daalni padegi.':'✅ Save ho gaya (sirf is browser me).';syncCh();if(CID&&!MY&&!TOKEN&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))$('#connect').onclick()};
 
 async function call(url,tok){
  let r,j={};
@@ -216,10 +216,10 @@ $('#logout').onclick=()=>{
  try{Object.keys(localStorage).filter(k=>k.startsWith('cache_')).forEach(k=>localStorage.removeItem(k))}catch{}
  $('#cid').value='';$('#key').value='';$('#out').innerHTML='';$('#mine').innerHTML='';clrErr();
  document.querySelectorAll('[data-c]').forEach(b=>b.classList.remove('on'));$('#aisub').classList.add('hide');
- $('#status').textContent='✅ Logout ho gaya: Client ID, API key, channel aur data hata diya.';openSet()};
+ $('#status').textContent='✅ Logout ho gaya: Client ID, API key, channel aur data hata diya.';syncCh();openSet()};
 /* ---------- PAGE KHULNE PE ---------- */
 try{Object.keys(localStorage).filter(k=>k.startsWith('cache_')).forEach(k=>localStorage.removeItem(k))}catch{}
-const SILENTMSG='⚠️ Channel apne aap dobara nahi judh paya (Google bina click ke login nahi karne deta). Ek baar 🔗 Connect Channel dabao.';
+const SILENTMSG='⚠️ Channel apne aap dobara nahi judh paya (Google bina click ke login nahi karne deta). ⚙️ Settings kholke Save dabao, tab channel dobara judh jayega.';
 try{localStorage.setItem('_p','1');localStorage.removeItem('_p')}catch{NOSAVE=true}
 $('#key').value=KEY;$('#cid').value=CID;
 async function restore(){
@@ -227,6 +227,7 @@ async function restore(){
  if(tk&&tk.exp>Date.now()){TOKEN=tk.t;await loadMine();if(MY)return;TOKEN=null;LS.d('tok');if(!/Login ka time/.test($('#err').textContent))return}
  let n=0;while((!window.google||!google.accounts)&&n++<50)await new Promise(r=>setTimeout(r,100));
  $('#connect').onclick('auto')}
+const syncCh=()=>$('#chbox').classList.toggle('hide',!!(KEY&&CID));syncCh();
 restore();
 {const lc=LS.g('lastcat')||'trending';if(KEY&&CATS[lc]){window.ACT=lc;document.querySelectorAll('[data-c]').forEach(b=>{if(b.dataset.c===lc)b.classList.add('on')});if(lc.startsWith('ai'))$('#aisub').classList.remove('hide');load(lc,true)}}
 </script></body></html>
